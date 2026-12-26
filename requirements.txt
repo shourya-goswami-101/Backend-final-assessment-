@@ -1,0 +1,11 @@
+aiobotocore==3.10.0
+boto3==1.43.117
+botocore==1.43.117
+dlt[parquet]==1.34.0
+fastapi==0.168.4
+pyarrow==27.0.0
+python-multipart==0.0.37
+requests==2.34.2
+s3fs==2026.9.0
+uvicorn==0.58.0
+websockets==17.4

@@ -1,0 +1,42 @@
+x-app: &app
+  build: .
+  environment:
+    MOCK_URL: http://mock:8100
+    S3_URL: http://minio:9000
+    CH_URL: http://clickhouse:8123
+    CH_USER: ingest
+    CH_PASSWORD: ingest
+
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      retries: 30
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment: {CLICKHOUSE_USER: ingest, CLICKHOUSE_PASSWORD: ingest}
+    ports: ["127.0.0.1:8123:8123"]
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "ingest", "--password", "ingest", "-q", "SELECT 1"]
+      interval: 3s
+      retries: 30
+  mock:
+    <<: *app
+    command: uvicorn mock.server:app --host 0.0.0.0 --port 8100
+    ports: ["127.0.0.1:8100:8100"]
+  console:
+    <<: *app
+    command: uvicorn app:app --host 0.0.0.0 --port 8200
+    ports: ["127.0.0.1:8200:8200"]
+    volumes: ["state:/app/state"]
+    depends_on:
+      minio: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+      mock: {condition: service_started}
+
+volumes:
+  state:

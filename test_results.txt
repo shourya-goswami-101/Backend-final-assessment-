@@ -1,0 +1,50 @@
+--- Task 1: Salesforce
+PASS  pause holds the job  rows=2000
+PASS  11 objects JobComplete  
+PASS  sf_account  10000 rows, 10000 unique
+PASS  sf_asset  2000 rows, 2000 unique
+PASS  sf_campaign  2000 rows, 2000 unique
+PASS  sf_case  2000 rows, 2000 unique
+PASS  sf_contact  2000 rows, 2000 unique
+PASS  sf_contract  2000 rows, 2000 unique
+PASS  sf_lead  2000 rows, 2000 unique
+PASS  sf_opportunity  2000 rows, 2000 unique
+PASS  sf_pricebookentry  2000 rows, 2000 unique
+PASS  sf_product2  2000 rows, 2000 unique
+PASS  sf_task  2000 rows, 2000 unique
+PASS  raw files in MinIO  
+PASS  partitioned by organisation_id  
+PASS  429 retried  
+--- Task 2: HubSpot
+PASS  pause holds offsets  200
+PASS  supervisor restarted after kill -9  
+PASS  8 resources complete  {'companies': 'JobComplete', 'contacts': 'JobComplete', 'deals': 'JobComplete', 'engagements': 'JobComplete', 'line_items': 'JobComplete', 'owners': 'JobComplete', 'pipelines': 'JobComplete', 'tickets': 'JobComplete'}
+PASS  hubspot_contacts  1000 rows, 1000 unique
+PASS  hubspot_companies  1000 rows, 1000 unique
+PASS  hubspot_deals  1000 rows, 1000 unique
+PASS  hubspot_tickets  1000 rows, 1000 unique
+PASS  hubspot_line_items  1000 rows, 1000 unique
+PASS  hubspot_engagements  1000 rows, 1000 unique
+PASS  hubspot_pipelines  5 rows, 5 unique
+PASS  hubspot_owners  25 rows, 25 unique
+PASS  v_hubspot_deal_pipeline joins  {'n': 1000, 'j': 1000}
+PASS  v_client_360_deals joins SF and HubSpot  {'n': 1000}
+PASS  parquet layout year=/month=  hubspot/deals/year=2026/month=12/1798101313.8653011.574b43bab9.parquet
+PASS  second incremental run adds nothing  
+--- Task 3: Slack backfill
+PASS  backfill pause  208 -> 208
+PASS  zero missing/duplicate after kill -9  780 rows, 780 unique, want 780
+PASS  threads, files, reactions  
+--- Task 3: Slack stream
+PASS  live latency under 1s  max=0.26s
+PASS  paused stream does not ingest  
+PASS  resume delivers held message  
+PASS  stream recovers after kill -9  
+PASS  no duplicates after stream recovery  787/787
+--- Console
+PASS  inspect endpoint  
+PASS  unknown table rejected  
+PASS  file preview  
+PASS  file preview  
+PASS  file browser  
+44/44 checks passed

@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ingestion console</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f8,#101c26);--card:light-dark(#fff,#182936);--ink:light-dark(#14242f,#e3edf3);--line:light-dark(#cbd8e0,#2d4354);--blue:light-dark(#0b63a8,#6cc0ff)}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif;max-width:1100px;margin-inline:auto}
+h1{font-size:22px}h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid var(--blue)}
+.scroll,pre{overflow:auto;background:var(--card);border:1px solid var(--line);max-height:320px}
+table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+pre{padding:8px;font-size:12px}button{background:var(--card);color:var(--blue);border:1px solid var(--blue);border-radius:3px;padding:4px 10px;margin:2px;cursor:pointer}
+.InProgress{color:var(--blue)}.JobComplete{color:light-dark(#176b36,#66d28d)}.Failed{color:light-dark(#b3261e,#ff8b82)}.Paused{color:light-dark(#8a5a00,#f2c14e)}
+</style>
+<h1>Ingestion console</h1><p id="msg" role="status"></p>
+<h2>Salesforce bulk jobs</h2><div id="c-salesforce"></div><div class="scroll"><table id="sf"></table></div>
+<h2>HubSpot pipeline</h2><div id="c-hubspot"></div><div class="scroll"><table id="hs"></table></div>
+<h2>Slack historical backfill</h2><div id="c-backfill"></div><div class="scroll"><table id="bf"></table></div>
+<h2>Slack real-time stream</h2><div id="c-stream"></div>
+<h2>ClickHouse tables and views</h2><div id="tables"></div><pre id="inspect">Choose a table to inspect.</pre>
+<h2>MinIO files</h2><div class="scroll" id="files"></div><pre id="preview">Choose a file to preview.</pre>
+<h2>Worker log</h2><select id="which"><option>salesforce<option>hubspot<option>backfill<option>stream</select><pre id="log"></pre>
+<script>
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const btn=(label,attrs)=>`<button ${attrs}>${label}</button>`;
+const api=async(u,o)=>{const r=await fetch(u,o),j=await r.json();if(!r.ok){$('msg').textContent=j.detail;throw j}return j};
+const table=(head,rows)=>'<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('');
+const badge=s=>`<b class="${esc(s)}">${esc(s)}</b>`;
+let prefix='';
+async function files(p){prefix=p;const d=await api('/api/files?prefix='+encodeURIComponent(p));
+ $('files').innerHTML=btn('Top folder','data-dir=""')+' '+esc(p)+'<br>'+d.folders.map(f=>btn(esc(f),`data-dir="${esc(f)}"`)).join('')+d.files.map(f=>btn(esc(f.key.split('/').pop())+' ('+f.size+' B)',`data-file="${esc(f.key)}"`)).join('')}
+async function refresh(){const d=await api('/api/status');
+ for(const n in d.workers){const w=d.workers[n],start={salesforce:'Trigger Bulk Sync',hubspot:'Run pipeline',backfill:'Start backfill',stream:'Start stream'}[n];
+  $('c-'+n).innerHTML=btn(start,`data-do="${n}/start"`)+btn(w.paused?'Resume':'Pause',`data-do="${n}/${w.paused?'resume':'pause'}"`)+btn('Stop',`data-do="${n}/stop"`)+btn('Kill -9',`data-do="${n}/kill"`)+` ${w.running?(w.paused?'Paused':'Running'):'Idle'}, ${w.restarts} restarts`}
+ $('sf').innerHTML=table(['Object','Status','Rows','Seconds','Error',''],Object.entries(d.salesforce).map(([o,j])=>[esc(o),badge(j.status),j.rows,j.seconds,esc(j.error),btn(j.paused?'Resume Job':'Pause Job',`data-do="salesforce:${o}/${j.paused?'resume':'pause'}"`)+btn('Inspect ClickHouse Table',`data-table="sf_${o.toLowerCase()}"`)]));
+ $('hs').innerHTML=table(['Resource','Status','Offset','Cursor','Error'],Object.entries(d.hubspot).map(([o,j])=>[esc(o),badge(j.status),esc(j.after),esc(j.cursor),esc(j.error)]));
+ $('bf').innerHTML=table(['Channel','Status','Messages'],Object.entries(d.backfill).map(([o,j])=>[esc(o),badge(j.status),j.count]));
+ $('tables').innerHTML=Object.entries(d.counts).map(([t,n])=>btn(esc(t)+': '+esc(n),`data-table="${esc(t)}"`)).join('');
+ $('log').textContent=d.logs[$('which').value]}
+document.addEventListener('click',async e=>{const s=e.target.dataset;
+ if(s.do){$('msg').textContent='';await api('/api/'+s.do,{method:'POST'});refresh()}
+ if(s.table){const d=await api('/api/tables/'+s.table);$('inspect').textContent=s.table+': '+d.count+' rows\n'+d.columns.map(c=>c.name+' '+c.type).join(', ')+'\n\n'+d.rows.map(r=>JSON.stringify(r)).join('\n')}
+ if(s.dir!==undefined)files(s.dir);
+ if(s.file)$('preview').textContent=(await api('/api/preview?key='+encodeURIComponent(s.file))).text});
+async function loop(){try{await refresh()}catch(e){}setTimeout(loop,2000)}loop();files('').catch(()=>{});
+</script></html>
